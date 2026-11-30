@@ -6,6 +6,7 @@
  */
 package swing_c_p02;
 
+import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
@@ -36,15 +37,20 @@ import javax.swing.event.ChangeListener;
  *
  * @author Samuel Romero Aguilera
  */
-public class PanelDatosReserva extends JPanel {
+public class PanelDatosReserva extends JPanel implements ChangeListener {
 
 	private static final long serialVersionUID = 1L;
+	
+	private static final int TARIFA_SIMPLE = 50;
+	private static final int TARIFA_DOBLE = 75;
+	private static final int TARIFA_SUITE = 125;
+	private static final int SUPLEMENTO_NINO = 20;
 
 	JComboBox<String> comboTipoHabitacion;
 	JCheckBox checkNinos;
-	JPanel panelExtraNinosJPanel;
+	JPanel panelExtraNinos;
 	JSpinner spinnerEntrada, spinnerSalida, spinnerHabitaciones, spinnerEdad;
-	JTextField fieldNoches, fieldExtraNinos;
+	JTextField fieldNoches, fieldExtraNinos, fieldImporte;
 	GridBagConstraints gridBagConstraints;
 
 	public PanelDatosReserva() {
@@ -78,11 +84,6 @@ public class PanelDatosReserva extends JPanel {
 		spinnerSalida.setToolTipText("Fecha de salida, posterior a la entrada (Alt+S)");
 		fieldNoches.setToolTipText("Se calcula automáticamente con las fechas");
 		spinnerHabitaciones.setToolTipText("Número de habitaciones, de 1 a 50 (Alt+R)");
-
-		checkNinos = new JCheckBox("¿Niños?");
-		checkNinos.setMnemonic(KeyEvent.VK_O);
-		checkNinos.setBackground(VentanaPrincipal.COLOR_FONDO);
-		checkNinos.setToolTipText("Marcar si hay niños en la reserva (Alt+O)");
 		
 		gridBagConstraints = new GridBagConstraints();
 		gridBagConstraints.insets = new Insets(5, 8, 5, 8);
@@ -97,6 +98,43 @@ public class PanelDatosReserva extends JPanel {
 		GestorFechas gestorFechas = new GestorFechas();
 		spinnerEntrada.addChangeListener(gestorFechas);
 		spinnerSalida.addChangeListener(gestorFechas);
+		
+		checkNinos = new JCheckBox("¿Niños?");
+		checkNinos.setMnemonic(KeyEvent.VK_O);
+		checkNinos.setBackground(VentanaPrincipal.COLOR_FONDO);
+		checkNinos.setToolTipText("Marcar si hay niños en la reserva (Alt+O)");
+		
+		gridBagConstraints.gridx = 0;
+		gridBagConstraints.gridy = 5;
+		gridBagConstraints.gridwidth = 2;
+		gridBagConstraints.weightx = 0;
+		gridBagConstraints.fill = GridBagConstraints.NONE;
+		this.add(checkNinos, gridBagConstraints);
+
+		crearPanelExtrasNinos();
+		gridBagConstraints.gridy = 6;
+		gridBagConstraints.weightx = 1.0;
+		gridBagConstraints.fill = GridBagConstraints.HORIZONTAL;
+		this.add(panelExtraNinos, gridBagConstraints);
+		gridBagConstraints.gridwidth = 1;
+		
+		habilitarPanelExtras(false);
+		checkNinos.addActionListener(e -> {
+			habilitarPanelExtras(checkNinos.isSelected());
+			calcularImporte();
+		});
+		
+		fieldImporte = new JTextField();
+		fieldImporte.setEditable(false);
+		fieldImporte.setFont(new Font("Tahoma", Font.BOLD, 14));
+		fieldImporte.setForeground(VentanaPrincipal.COLOR_HEADER);
+		fieldImporte.setToolTipText("Importe calculado automáticamente");
+		anadirFila("Importe de la reserva:", ' ', fieldImporte, 7);
+		
+		comboTipoHabitacion.addActionListener(e -> calcularImporte());
+		spinnerHabitaciones.addChangeListener(e -> calcularImporte());
+
+		calcularImporte();
 		
 	}
 
@@ -134,6 +172,82 @@ public class PanelDatosReserva extends JPanel {
 		} else {
 			fieldNoches.setText(String.valueOf(ChronoUnit.DAYS.between(entrada, salida)));
 		}
+		
+		calcularImporte();
+	}
+	
+	private int obtenerTarifa() {
+		String tipo = (String) comboTipoHabitacion.getSelectedItem();
+		if (tipo.equals("Simple")) {
+			return TARIFA_SIMPLE;
+		} else if (tipo.equals("Doble")) {
+			return TARIFA_DOBLE;
+		} else {
+			return TARIFA_SUITE;
+		}
+	}
+
+	private void calcularImporte() {
+		if (fieldNoches.getText().isEmpty()) {
+			fieldImporte.setText("");
+			return;
+		}
+		int noches = Integer.parseInt(fieldNoches.getText());
+		int habitaciones = (int) spinnerHabitaciones.getValue();
+		int suplemento = checkNinos.isSelected() ? SUPLEMENTO_NINO : 0;
+
+		int importe = (obtenerTarifa() * habitaciones + suplemento) * noches;
+		fieldImporte.setText(importe + " €");
+	}
+	
+	private void crearPanelExtrasNinos() {
+		panelExtraNinos = new JPanel(new GridBagLayout());
+		panelExtraNinos.setBackground(VentanaPrincipal.COLOR_FONDO);
+		panelExtraNinos.setBorder(BorderFactory.createTitledBorder("Extras Niños"));
+
+		JLabel labelEdad = new JLabel("Edad del niño:");
+		spinnerEdad = new JSpinner(new SpinnerNumberModel(0, 0, 14, 1));
+		labelEdad.setDisplayedMnemonic('L');
+		labelEdad.setLabelFor(spinnerEdad);
+		spinnerEdad.setToolTipText("Edad del niño, de 0 a 14 años (Alt+L)");
+
+		JLabel labelExtra = new JLabel("Extra:");
+		fieldExtraNinos = new JTextField("cuna", 15);
+		fieldExtraNinos.setEditable(false);
+		fieldExtraNinos.setToolTipText("Se calcula automáticamente según la edad");
+
+		GridBagConstraints g = new GridBagConstraints();
+		g.insets = new Insets(5, 8, 5, 8);
+		g.anchor = GridBagConstraints.WEST;
+
+		g.gridx = 0;
+		g.gridy = 0;
+		g.weightx = 0;
+		g.fill = GridBagConstraints.NONE;
+		panelExtraNinos.add(labelEdad, g);
+		g.gridx = 1;
+		g.weightx = 1;
+		g.fill = GridBagConstraints.HORIZONTAL;
+		panelExtraNinos.add(spinnerEdad, g);
+
+		g.gridx = 0;
+		g.gridy = 1;
+		g.weightx = 0;
+		g.fill = GridBagConstraints.NONE;
+		panelExtraNinos.add(labelExtra, g);
+		g.gridx = 1;
+		g.weightx = 1;
+		g.fill = GridBagConstraints.HORIZONTAL;
+		panelExtraNinos.add(fieldExtraNinos, g);
+		
+		spinnerEdad.addChangeListener(this);
+	}
+	
+	private void habilitarPanelExtras(boolean activo) {
+		panelExtraNinos.setEnabled(activo);
+		for (Component c : panelExtraNinos.getComponents()) {
+			c.setEnabled(activo);
+		}
 	}
 	
 	private class GestorFechas implements ChangeListener {
@@ -141,5 +255,37 @@ public class PanelDatosReserva extends JPanel {
 		public void stateChanged(ChangeEvent e) {
 			calcularNoches();
 		}
+	}
+
+	@Override
+	public void stateChanged(ChangeEvent e) {
+		if (e.getSource() == spinnerEdad) {
+			actualizarExtra();
+		}	
+	}
+	
+	private void actualizarExtra() {
+		int edad = (int) spinnerEdad.getValue();
+		if (edad <= 3) {
+			fieldExtraNinos.setText("cuna");
+		} else if (edad <= 10) {
+			fieldExtraNinos.setText("cama supletoria pequeña");
+		} else {
+			fieldExtraNinos.setText("cama supletoria normal");
+		}
+	}
+	
+	public String comprobarDatos() {
+		StringBuilder errores = new StringBuilder();
+		LocalDate entrada = obtenerFecha(spinnerEntrada);
+		LocalDate salida = obtenerFecha(spinnerSalida);
+
+		if (entrada.isBefore(LocalDate.now())) {
+			errores.append("- Fecha de entrada: no puede ser anterior a hoy.\n");
+		}
+		if (!salida.isAfter(entrada)) {
+			errores.append("- Fecha de salida: debe ser posterior a la fecha de entrada.\n");
+		}
+		return errores.toString();
 	}
 }

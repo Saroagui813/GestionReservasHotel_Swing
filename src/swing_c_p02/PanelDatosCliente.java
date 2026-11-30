@@ -113,10 +113,32 @@ public class PanelDatosCliente extends JPanel {
 		});
 	}
 	
+	private boolean validar(JTextField campo, String expresion) {
+		boolean valido = campo.getText().trim().matches(expresion);
+		marcarCampo(campo, valido);
+		return valido;
+	}
+
 	private void marcarCampo(JTextField campo, boolean valido) {
-		Color color = valido ? COLOR_VALIDO : COLOR_ERROR;
-		campo.setBorder(BorderFactory.createCompoundBorder(
-				BorderFactory.createLineBorder(color, 2),
-				BorderFactory.createEmptyBorder(2, 4, 2, 4)));
+		campo.setBorder(BorderFactory.createLineBorder(
+				valido ? new Color(0, 128, 0) : Color.RED, 2));
+	}
+	
+	public String comprobarDatos() {
+		StringBuilder errores = new StringBuilder();
+
+		if (!validar(fieldNombre, ".+")) {
+			errores.append("- Nombre: no puede estar vacío.\n");
+		}
+		if (!validar(fieldApellidos, ".+")) {
+			errores.append("- Apellidos: no pueden estar vacíos.\n");
+		}
+		if (!validar(fieldDni, "\\d{8}[A-Za-z]")) {
+			errores.append("- DNI: debe tener 8 números y 1 letra (por ejemplo, 12345678A).\n");
+		}
+		if (!validar(fieldTelefono, "\\d{9}")) {
+			errores.append("- Teléfono: debe tener exactamente 9 dígitos, sin letras ni símbolos.\n");
+		}
+		return errores.toString();
 	}
 }
