@@ -20,8 +20,9 @@ import javax.swing.JTabbedPane;
 import javax.swing.border.TitledBorder;
 
 /**
- * Descripcion de la clase PanelResumen
- * 
+ * Panel de resumen con dos pestañas (Cliente y Reserva) que muestran
+ * los datos introducidos cuando se pulsa "Imprimir a Documento".
+ *
  * @author Samuel Romero Aguilera
  */
 public class PanelResumen extends JPanel {
@@ -31,6 +32,7 @@ public class PanelResumen extends JPanel {
 	JTabbedPane pestana;
 	JLabel labelNombre, labelApellidos, labelDni, labelTelefono, labelTipo, labelEntrada, labelSalida, labelNoches, labelHabitaciones, labelNinos, labelExtra, labelImporte;
 	
+	/** Crea el panel con borde titulado y las dos pestañas, con todos los datos en blanco ("-"). */
 	public PanelResumen() {
 		this.setLayout(new BorderLayout(10, 0));
 		this.setBackground(VentanaPrincipal.COLOR_FONDO);
@@ -38,11 +40,17 @@ public class PanelResumen extends JPanel {
 				"Resumen de la reserva", TitledBorder.LEFT, TitledBorder.TOP,
 				new Font("Tahoma", Font.BOLD, 13), VentanaPrincipal.COLOR_HEADER));
 		pestana = new JTabbedPane();
-		pestana.addTab("Clientes", crearPestanaCliente());
-		pestana.addTab("Reservas", crearPestanaReserva());
+		pestana.addTab("Cliente", crearPestanaCliente());
+		pestana.addTab("Reserva", crearPestanaReserva());
 		this.add(pestana, BorderLayout.CENTER);
+		limpiar();
 	}
 	
+	/**
+	 * Crea la pestaña con los datos del cliente.
+	 *
+	 * @return panel de la pestaña Cliente
+	 */
 	private JPanel crearPestanaCliente() {
 		labelNombre = new JLabel();
 		labelApellidos = new JLabel();
@@ -59,6 +67,11 @@ public class PanelResumen extends JPanel {
 		return envolver(datos);
 	}
 	
+	/**
+	 * Crea la pestaña con los datos de la reserva.
+	 *
+	 * @return panel de la pestaña Reserva
+	 */
 	private JPanel crearPestanaReserva() {
 		labelTipo = new JLabel();
 		labelEntrada = new JLabel();
@@ -85,6 +98,14 @@ public class PanelResumen extends JPanel {
 		return envolver(datos);
 	}
 	
+	/**
+	 * Añade una fila con un título en negrita y la etiqueta donde se mostrará el dato.
+	 *
+	 * @param datos       panel donde se añade la fila
+	 * @param nombreLabel texto del título de la fila
+	 * @param label       etiqueta que mostrará el valor
+	 * @param fila        número de fila dentro del GridBagLayout
+	 */
 	private void anadirFila(JPanel datos, String nombreLabel, JLabel label, int fila) {
 		GridBagConstraints gbc = new GridBagConstraints();
 		gbc.insets = new Insets(6, 12, 6, 12);
@@ -103,13 +124,27 @@ public class PanelResumen extends JPanel {
 		datos.add(label, gbc);
 	}
 	
+	/**
+	 * Coloca los datos en la parte superior de la pestaña, para que no se centren en vertical.
+	 *
+	 * @param datos panel con las filas de datos
+	 * @return panel contenedor con fondo blanco
+	 */
 	private JPanel envolver(JPanel datos) {
-		JPanel pestana = new JPanel(new BorderLayout());
-		pestana.setBackground(Color.WHITE);
-		pestana.add(datos, BorderLayout.NORTH);
-		return pestana;
+		JPanel contenedor = new JPanel(new BorderLayout());
+		contenedor.setBackground(Color.WHITE);
+		contenedor.add(datos, BorderLayout.NORTH);
+		return contenedor;
 	}
 	
+	/**
+	 * Muestra los datos del cliente en su pestaña.
+	 *
+	 * @param nombre    nombre del cliente
+	 * @param apellidos apellidos del cliente
+	 * @param dni       DNI del cliente
+	 * @param telefono  teléfono del cliente
+	 */
 	public void mostrarCliente(String nombre, String apellidos, String dni, String telefono) {
 		labelNombre.setText(nombre);
 		labelApellidos.setText(apellidos);
@@ -117,6 +152,18 @@ public class PanelResumen extends JPanel {
 		labelTelefono.setText(telefono);
 	}
 	
+	/**
+	 * Muestra los datos de la reserva en su pestaña.
+	 *
+	 * @param tipo         tipo de habitación
+	 * @param entrada      fecha de entrada
+	 * @param salida       fecha de salida
+	 * @param noches       número de noches
+	 * @param habitaciones número de habitaciones
+	 * @param ninos        "Sí" o "No"
+	 * @param extra        extra según la edad del niño, o "-"
+	 * @param importe      importe total
+	 */
 	public void mostrarReserva(String tipo, String entrada, String salida, String noches,
 			String habitaciones, String ninos, String extra, String importe) {
 		labelTipo.setText(tipo);
@@ -127,6 +174,23 @@ public class PanelResumen extends JPanel {
 		labelNinos.setText(ninos);
 		labelExtra.setText(extra);
 		labelImporte.setText(importe);
+	}
+
+	/** Pone un guion en todos los datos de las dos pestañas. */
+	public void limpiar() {
+		labelNombre.setText("-");
+		labelApellidos.setText("-");
+		labelDni.setText("-");
+		labelTelefono.setText("-");
+		
+		labelTipo.setText("-");
+		labelEntrada.setText("-");
+		labelSalida.setText("-");
+		labelNoches.setText("-");
+		labelHabitaciones.setText("-");
+		labelNinos.setText("-");
+		labelExtra.setText("-");
+		labelImporte.setText("-");
 	}
 
 }

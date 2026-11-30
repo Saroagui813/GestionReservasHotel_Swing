@@ -6,6 +6,7 @@
  */
 package swing_c_p02;
 
+import java.awt.BorderLayout;
 import java.awt.Component;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
@@ -14,6 +15,7 @@ import java.awt.Insets;
 import java.awt.event.KeyEvent;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.time.format.DateTimeFormatter;
 import java.time.temporal.ChronoUnit;
 import java.util.Calendar;
 import java.util.Date;
@@ -24,6 +26,7 @@ import javax.swing.JComboBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.JSlider;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
 import javax.swing.SpinnerDateModel;
@@ -33,7 +36,9 @@ import javax.swing.event.ChangeEvent;
 import javax.swing.event.ChangeListener;
 
 /**
- * Panel con los datos de la reserva.
+ * Panel con los datos de la reserva: tipo de habitación, fechas, número de
+ * habitaciones, niños con su extra, importe calculado y piso preferido.
+ * Calcula automáticamente las noches y el importe, y valida las fechas.
  *
  * @author Samuel Romero Aguilera
  */
@@ -45,6 +50,8 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 	private static final int TARIFA_DOBLE = 75;
 	private static final int TARIFA_SUITE = 125;
 	private static final int SUPLEMENTO_NINO = 20;
+	
+	private static final DateTimeFormatter FORMATO_FECHA = DateTimeFormatter.ofPattern("dd/MM/yyyy");
 
 	JComboBox<String> comboTipoHabitacion;
 	JCheckBox checkNinos;
@@ -52,7 +59,13 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 	JSpinner spinnerEntrada, spinnerSalida, spinnerHabitaciones, spinnerEdad;
 	JTextField fieldNoches, fieldExtraNinos, fieldImporte;
 	GridBagConstraints gridBagConstraints;
+	
+	private JSlider sliderPiso;
+	private JLabel labelValorPiso;
 
+	/**
+	 * Crea el panel con borde titulado y sus componentes.
+	 */
 	public PanelDatosReserva() {
 		this.setLayout(new GridBagLayout());
 		this.setBackground(VentanaPrincipal.COLOR_FONDO);
@@ -62,16 +75,16 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		iniciarComponentes();
 	}
 
+	/**
+	 * Crea los componentes, les asigna tooltips, mnemónicos y eventos, y los coloca por filas.
+	 */
 	private void iniciarComponentes() {
-		Date hoy = Date.from(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant());
-		Date manana = Date.from(LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant());
-
 		comboTipoHabitacion = new JComboBox<>(new String[] { "Simple", "Doble", "Suite" });
 
-		spinnerEntrada = new JSpinner(new SpinnerDateModel(hoy, null, null, Calendar.DAY_OF_MONTH));
+		spinnerEntrada = new JSpinner(new SpinnerDateModel(fechaHoy(), null, null, Calendar.DAY_OF_MONTH));
 		spinnerEntrada.setEditor(new JSpinner.DateEditor(spinnerEntrada, "dd/MM/yyyy"));
 
-		spinnerSalida = new JSpinner(new SpinnerDateModel(manana, null, null, Calendar.DAY_OF_MONTH));
+		spinnerSalida = new JSpinner(new SpinnerDateModel(fechaManana(), null, null, Calendar.DAY_OF_MONTH));
 		spinnerSalida.setEditor(new JSpinner.DateEditor(spinnerSalida, "dd/MM/yyyy"));
 
 		fieldNoches = new JTextField("1", 5);
@@ -131,14 +144,24 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		fieldImporte.setToolTipText("Importe calculado automáticamente");
 		anadirFila("Importe de la reserva:", ' ', fieldImporte, 7);
 		
+		JPanel panelPiso = crearPanelPiso();
+		anadirFila("Piso preferido:", ' ', panelPiso, 8);
+		
 		comboTipoHabitacion.addActionListener(e -> calcularImporte());
 		spinnerHabitaciones.addChangeListener(e -> calcularImporte());
 
 		calcularImporte();
-		
 	}
 
-
+	/**
+	 * Añade una fila con una etiqueta a la izquierda y un componente que se estira a la derecha.
+	 * Si se indica mnemónico, lo asocia a la etiqueta y la enlaza con el componente.
+	 *
+	 * @param texto      texto de la etiqueta
+	 * @param mnemonico  letra del atajo Alt, o ' ' si no lleva
+	 * @param componente componente de la fila
+	 * @param fila       número de fila dentro del GridBagLayout
+	 */
 	private void anadirFila(String texto, char mnemonico, JComponent componente, int fila) {
 		JLabel etiqueta = new JLabel(texto);
 		if (mnemonico != ' ') {
@@ -158,11 +181,21 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		this.add(componente, gridBagConstraints);
 	}
 	
+	/**
+	 * Convierte el valor de un spinner de fecha en un LocalDate.
+	 *
+	 * @param spinner spinner con modelo de fecha
+	 * @return fecha seleccionada
+	 */
 	private LocalDate obtenerFecha(JSpinner spinner) {
 		Date fecha = (Date) spinner.getValue();
 		return fecha.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
 	}
 	
+	/**
+	 * Calcula las noches entre la entrada y la salida y recalcula el importe.
+	 * Si las fechas no son válidas, deja las noches (y por tanto el importe) en blanco.
+	 */
 	private void calcularNoches() {
 		LocalDate entrada = obtenerFecha(spinnerEntrada);
 		LocalDate salida = obtenerFecha(spinnerSalida);
@@ -176,6 +209,11 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		calcularImporte();
 	}
 	
+	/**
+	 * Devuelve la tarifa por noche del tipo de habitación seleccionado.
+	 *
+	 * @return 50 (simple), 75 (doble) o 125 (suite)
+	 */
 	private int obtenerTarifa() {
 		String tipo = (String) comboTipoHabitacion.getSelectedItem();
 		if (tipo.equals("Simple")) {
@@ -187,6 +225,10 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		}
 	}
 
+	/**
+	 * Calcula el importe total: (tarifa x habitaciones + suplemento por niños) x noches.
+	 * Si no hay noches válidas, deja el importe en blanco.
+	 */
 	private void calcularImporte() {
 		if (fieldNoches.getText().isEmpty()) {
 			fieldImporte.setText("");
@@ -200,6 +242,9 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		fieldImporte.setText(importe + " €");
 	}
 	
+	/**
+	 * Crea el panel "Extras Niños" con la edad del niño y el extra que le corresponde.
+	 */
 	private void crearPanelExtrasNinos() {
 		panelExtraNinos = new JPanel(new GridBagLayout());
 		panelExtraNinos.setBackground(VentanaPrincipal.COLOR_FONDO);
@@ -243,6 +288,11 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		spinnerEdad.addChangeListener(this);
 	}
 	
+	/**
+	 * Activa o desactiva el panel "Extras Niños" y todos sus componentes.
+	 *
+	 * @param activo true para activarlo, false para desactivarlo
+	 */
 	private void habilitarPanelExtras(boolean activo) {
 		panelExtraNinos.setEnabled(activo);
 		for (Component c : panelExtraNinos.getComponents()) {
@@ -250,6 +300,9 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		}
 	}
 	
+	/**
+	 * Clase interna que recalcula las noches cuando cambia alguna de las fechas.
+	 */
 	private class GestorFechas implements ChangeListener {
 		@Override
 		public void stateChanged(ChangeEvent e) {
@@ -257,6 +310,7 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		}
 	}
 
+	/** Gestiona los cambios del spinner de edad del niño (clase que implementa la interfaz). */
 	@Override
 	public void stateChanged(ChangeEvent e) {
 		if (e.getSource() == spinnerEdad) {
@@ -264,6 +318,9 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		}	
 	}
 	
+	/**
+	 * Actualiza el extra según la edad: 0-3 cuna, 4-10 cama supletoria pequeña, 11-14 cama supletoria normal.
+	 */
 	private void actualizarExtra() {
 		int edad = (int) spinnerEdad.getValue();
 		if (edad <= 3) {
@@ -275,17 +332,134 @@ public class PanelDatosReserva extends JPanel implements ChangeListener {
 		}
 	}
 	
+	/**
+	 * Valida las fechas de entrada y salida.
+	 *
+	 * @return mensajes de error, o cadena vacía si las fechas son válidas
+	 */
 	public String comprobarDatos() {
 		StringBuilder errores = new StringBuilder();
 		LocalDate entrada = obtenerFecha(spinnerEntrada);
 		LocalDate salida = obtenerFecha(spinnerSalida);
 
 		if (entrada.isBefore(LocalDate.now())) {
-			errores.append("- Fecha de entrada: no puede ser anterior a hoy.\n");
+			errores.append("Fecha de entrada: no puede ser anterior a hoy.\n");
 		}
 		if (!salida.isAfter(entrada)) {
-			errores.append("- Fecha de salida: debe ser posterior a la fecha de entrada.\n");
+			errores.append("Fecha de salida: debe ser posterior a la fecha de entrada.\n");
 		}
 		return errores.toString();
+	}
+	
+	/**
+	 * @return tipo de habitación seleccionado
+	 */
+	public String getTipo() {
+		return (String) comboTipoHabitacion.getSelectedItem();
+	}
+	
+	/**
+	 * @return fecha de entrada con formato dd/MM/yyyy
+	 */
+	public String getEntrada() {
+		return obtenerFecha(spinnerEntrada).format(FORMATO_FECHA);
+	}
+	
+	/**
+	 * @return fecha de salida con formato dd/MM/yyyy
+	 */
+	public String getSalida() {
+		return obtenerFecha(spinnerSalida).format(FORMATO_FECHA);
+	}
+	
+	/**
+	 * @return número de noches, o cadena vacía si las fechas no son válidas
+	 */
+	public String getNoches() {
+		return fieldNoches.getText();
+	}
+	
+	/**
+	 * @return número de habitaciones 
+	 */
+	public String getHabitaciones() {
+		return String.valueOf(spinnerHabitaciones.getValue());
+	}
+	
+	/**
+	 * @return "Sí" si hay niños, "No" en caso contrario
+	 */
+	public String getNinos() {
+		return checkNinos.isSelected() ? "Sí" : "No";
+	}
+	
+	/**
+	 * @return extra según la edad del niño, o "-" si no hay niños
+	 */
+	public String getExtra() {
+		return checkNinos.isSelected() ? fieldExtraNinos.getText() : "-";
+	}
+	
+	/**
+	 * @return importe calculado, o cadena vacía si las fechas no son válidas
+	 */
+	public String getImporte() {
+		return fieldImporte.getText();
+	}
+	
+	/**
+	 * @return fecha de hoy a las 00:00
+	 */
+	private Date fechaHoy() {
+		return Date.from(LocalDate.now().atStartOfDay(ZoneId.systemDefault()).toInstant());
+	}
+	
+	/**
+	 * @return fecha de mañana a las 00:00
+	 */
+	private Date fechaManana() {
+		return Date.from(LocalDate.now().plusDays(1).atStartOfDay(ZoneId.systemDefault()).toInstant());
+	}
+	
+	/**
+	 * Devuelve todos los componentes del panel a sus valores iniciales.
+	 */
+	public void limpiar() {
+		comboTipoHabitacion.setSelectedIndex(0);
+		spinnerEntrada.setValue(fechaHoy());
+		spinnerSalida.setValue(fechaManana());
+		spinnerHabitaciones.setValue(1);
+		checkNinos.setSelected(false);
+		habilitarPanelExtras(false);
+		spinnerEdad.setValue(0);
+		fieldExtraNinos.setText("cuna");
+		sliderPiso.setValue(1);   // AÑADIDO: el slider vuelve al piso 1
+		calcularNoches();
+	}
+	
+	/**
+	 * Componente adicional: un JSlider para elegir el piso preferido.
+	 * Cada vez que cambia, un ChangeListener actualiza la etiqueta con el valor.
+	 *
+	 * @return panel que contiene el slider y la etiqueta con su valor
+	 */
+	private JPanel crearPanelPiso() {
+		sliderPiso = new JSlider(1, 10, 1);
+		sliderPiso.setMajorTickSpacing(1);
+		sliderPiso.setPaintTicks(true);
+		sliderPiso.setSnapToTicks(true);
+		sliderPiso.setOpaque(false);
+		sliderPiso.setToolTipText("Arrastra para elegir el piso preferido de la habitación (1 a 10)");
+
+		labelValorPiso = new JLabel("1");
+
+		sliderPiso.addChangeListener(e ->
+				labelValorPiso.setText(String.valueOf(sliderPiso.getValue())));
+
+		JPanel panel = new JPanel(new BorderLayout(8, 0));
+		panel.setOpaque(false);
+		panel.add(sliderPiso, BorderLayout.CENTER);
+		panel.add(labelValorPiso, BorderLayout.EAST);
+		return panel;
 	}
 }

@@ -23,9 +23,6 @@ import javax.swing.JPanel;
  */
 public class PanelCabecera extends JPanel {
 	
-	/**
-	 * 
-	 */
 	private static final long serialVersionUID = 1L;
 	
 	JLabel labelNombreHotel = new JLabel("Hotel Sol Y Luna");
